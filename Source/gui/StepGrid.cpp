@@ -108,8 +108,9 @@ void StepGrid::animateModulation()
     juce::Rectangle<int> area;
 
     if (show)
-        for (const auto& b : pattern.blocks)
+        for (int i = 0; i < pattern.numBlocks; ++i) // the slots after numBlocks hold leftovers
         {
+            const auto& b = pattern.blocks[(size_t) i];
             if (b.start >= numSteps())
                 continue;
 
@@ -276,7 +277,7 @@ StepGrid::Geometry StepGrid::geometryFor (const Block& b) const
 
     Geometry g;
     g.body = juce::Rectangle<float> ((float) b.start * sw, 0.0f, (float) visibleLength * sw, (float) getHeight()).reduced (1.5f, 3.0f);
-    g.curve = juce::Rectangle<float> ((float) b.start * sw, curveTop(), (float) b.length * sw, curveBottom() - curveTop()).reduced (3.0f, 0.0f);
+    g.curve = juce::Rectangle<float> ((float) b.start * sw, curveTop(), (float) visibleLength * sw, curveBottom() - curveTop()).reduced (3.0f, 0.0f);
 
     const float mid = g.curve.getCentreY(), half = g.curve.getHeight() * 0.5f;
     const float left = g.body.getX() + 5.0f, right = g.body.getRight() - 5.0f;
@@ -1020,7 +1021,10 @@ void StepGrid::importMidi (const juce::File& file, int step)
     const bool bipolar = value ("bipolar") >= 0.5f;
     const auto toY = [bipolar] (float v) { return bipolar ? v * 2.0f - 1.0f : v; };
     const int steps = numSteps();
-    const double beatsPerStep = params::stepBeats ((int) value ("rate"), (int) value ("fit"), steps, proc.barLength.load());
+    // With Sync off a step lasts 1 / hz seconds; the clip's beats count at the current tempo.
+    const double beatsPerStep = value ("sync") >= 0.5f
+                                  ? params::stepBeats ((int) value ("rate"), (int) value ("fit"), steps, proc.barLength.load())
+                                  : juce::jmax (1.0, proc.hostBpm.load()) / 60.0 / juce::jmax (0.01f, value ("hz"));
 
     if (pointsView())
     {

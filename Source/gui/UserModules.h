@@ -5,7 +5,7 @@
 #include "StateIO.h"
 
 // User modules: single blocks (any module with its settings, or a drawn curve)
-// saved as files in Documents/ModLanes/Modules and shown in the palette.
+// saved as files in Documents/Orrery/Modules and shown in the palette.
 namespace modlanes::usermodules
 {
 

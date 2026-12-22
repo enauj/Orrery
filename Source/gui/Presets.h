@@ -5,7 +5,7 @@
 #include "StateIO.h"
 
 // A preset is one scene (lanes, routings and scene parameters) stored as XML in
-// Documents/ModLanes/Presets. A few factory presets are built in code.
+// Documents/Orrery/Presets. A few factory presets are built in code.
 namespace modlanes::presets
 {
 

@@ -81,7 +81,7 @@ private:
     struct Geometry
     {
         juce::Rectangle<float> body;  // visible part of the block
-        juce::Rectangle<float> curve; // full-length drawing area, zero on its centre line
+        juce::Rectangle<float> curve; // drawing area over the visible steps (as it plays), zero on its centre line
         juce::Point<float> amp, fadeIn, fadeOut;
         juce::Rectangle<float> cycles;
     };

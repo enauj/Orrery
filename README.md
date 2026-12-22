@@ -24,7 +24,8 @@ cmake -B build
 cmake --build build --config Release --target ModLanes_CLAP
 ```
 
-The `.clap` (`Orrery.clap`) is copied to `%LOCALAPPDATA%\Programs\Common\CLAP`, which Bitwig scans.
+The `.clap` (`Orrery.clap`) is copied to `C:\Program Files\Common Files\CLAP`, which DAWs scan. Windows asks for
+admin permission for this; close the DAW first if it has the plugin loaded.
 Turn the copy off with `-DMODLANES_INSTALL_CLAP=OFF`. The VST3 and Standalone targets are `ModLanes_VST3` and `ModLanes_Standalone`.
 
 ## Using it in Bitwig
@@ -75,7 +76,7 @@ Turn the copy off with `-DMODLANES_INSTALL_CLAP=OFF`. The VST3 and Standalone ta
 Right-click a block and choose **Save as module...** to keep it with all its settings (a tuned Euclid, a formula,
 a step pattern). In the Points view, right-click and choose **Save curve as module...** to turn the drawn envelope
 into a reusable curve. Saved modules appear under **USER** in the palette and are dragged in like any other; a
-curve keeps its saved length when there is room. They are files in `Documents/ModLanes/Modules`; right-click one in
+curve keeps its saved length when there is room. They are files in `Documents/Orrery/Modules`; right-click one in
 the palette to delete it.
 
 ### Formula
@@ -89,13 +90,14 @@ the **Clip** knob (Hard, Soft = tanh, Fold). Invalid text turns the field red an
 ## Rate
 
 Each orbit (and each LFO) has a **Rate** knob. With **Sync** on, it steps through note values at the host tempo.
+Bar lengths follow the time signature.
 With Sync off, it is a free rate (steps per second for orbits, Hz for LFOs) that ignores the tempo and restarts
 with the transport. The orbit Rate knobs also show how often the whole orbit loops, in Hz.
 
 ## Phase, Fit and polyrhythms
 
 - **Phase** (per orbit) shifts where its loop starts, 0-100% of its length.
-- **Fit** squeezes all of an orbit's steps into exactly 1/2, 1, 2, 3, 4 or 8 bars, whatever the step count.
+- **Fit** squeezes all of an orbit's steps into exactly 1/2, 1, 2, 3, 4 or 8 bars, whatever the step count (with Sync on).
   Give two orbits the same Fit and different step counts (say 5 and 4) and they play a 5:4 polyrhythm.
   Different step counts with a normal Rate give polymeters (e.g. 16 against 12 steps).
 - The **Orrery** view (bottom left) shows the orbits as planets, each circling once per loop, with a gold mark where
@@ -137,7 +139,7 @@ The bar under the header holds the global settings:
 | **Scene 1-10** | Each scene is a full pattern: all orbits (blocks and points), LFO routings and every orbit/LFO setting. Click to switch; an empty scene starts as a copy of the current one. Right-click: copy current here, clear, load a preset, save as preset |
 | **Quantize** | When a scene change takes effect while playing: *Instant*, *Next Bar* or *Alignment*. The target pad blinks until then |
 | **Alignment** | Every N bars all orbits and LFOs restart together, however slow they are, and the phrase indicator shows one square per bar. Off = everything loops on its own |
-| **Presets** | Load a factory or user preset into the current scene, or save the current scene. User presets are files in `Documents\ModLanes\Presets` |
+| **Presets** | Load a factory or user preset into the current scene, or save the current scene. User presets are files in `Documents\Orrery\Presets` |
 
 The scene number is also an automatable parameter, so the DAW can switch scenes.
 Scene changes happen on the UI thread right after the boundary, so they can land a few milliseconds late.
@@ -223,7 +225,6 @@ images, because the window uses the software renderer.
 - Pages: orbits longer than 32 steps, shown 16 steps per page (Elektron style), with page buttons that follow the playhead
 
 - 14-bit CC (MSB/LSB) output for smoother modulation
-- LFOs targeting block parameters (e.g. the morph of a wavetable block)
 - Retrigger orbits from incoming MIDI notes
 - Per-step probability / ratchets
 - Drawing custom wavetables

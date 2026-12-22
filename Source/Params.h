@@ -30,13 +30,28 @@ inline bool isGlobal (const juce::String& id)
 
 // Length of one lane step, ordered slow -> fast so the Rate knob turns faster to the right.
 inline const juce::StringArray rateNames { "2 Bars", "1 Bar", "1/2", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/64" };
+// In quarter notes for 4/4; use rateBeats() / lfoDivBeats() for the actual lengths.
 constexpr double kRateBeats[] = { 8.0, 4.0, 2.0, 1.0, 1.0 / 2.0, 1.0 / 3.0, 1.0 / 4.0, 1.0 / 6.0, 1.0 / 8.0, 1.0 / 16.0 };
 constexpr int kDefaultRate = 6; // 1/16
+
+// Quarter notes per rate choice; the bar-based ones (the first two) follow the time signature.
+inline double rateBeats (int index, double barLength)
+{
+    index = juce::jlimit (0, 9, index);
+    return index < 2 ? kRateBeats[index] * barLength / 4.0 : kRateBeats[index];
+}
 
 // Length of one global LFO cycle when synced, also slow -> fast.
 inline const juce::StringArray lfoDivNames { "8 Bars", "4 Bars", "2 Bars", "1 Bar", "1/2", "1/4", "1/8", "1/16" };
 constexpr double kLfoDivBeats[] = { 32.0, 16.0, 8.0, 4.0, 2.0, 1.0, 0.5, 0.25 };
 constexpr int kDefaultLfoDiv = 3; // 1 bar
+
+// Like rateBeats: the first four choices are whole bars.
+inline double lfoDivBeats (int index, double barLength)
+{
+    index = juce::jlimit (0, 7, index);
+    return index < 4 ? kLfoDivBeats[index] * barLength / 4.0 : kLfoDivBeats[index];
+}
 
 // Appended over time; the order is stored in projects, so only add at the end.
 inline const juce::StringArray lfoShapeNames { "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "S&H",
@@ -50,7 +65,7 @@ constexpr double kFitBars[] = { 0.0, 0.5, 1.0, 2.0, 3.0, 4.0, 8.0 };
 inline double stepBeats (int rateIndex, int fitIndex, int steps, double barLength)
 {
     const double fit = kFitBars[juce::jlimit (0, 6, fitIndex)];
-    return fit > 0.0 ? fit * barLength / juce::jmax (1, steps) : kRateBeats[juce::jlimit (0, 9, rateIndex)];
+    return fit > 0.0 ? fit * barLength / juce::jmax (1, steps) : rateBeats (rateIndex, barLength);
 }
 
 // What drives a lane.

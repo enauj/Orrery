@@ -456,32 +456,9 @@ void ModLanesProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     const bool justStarted = running && ! wasRunning;
     wasRunning = running;
 
-    if (justStarted)
-        for (auto& w : rateWarp)
-            w = 0.0;
-
-    // Master length: all lanes restart together every N bars.
+    // Master length: all lanes restart together every N bars (see the slice loop below).
     const int masterBars = (int) masterLengthParam->load();
     const double masterBeats = masterBars > 0 ? masterBars * barLength.load() : 0.0;
-    bool masterRestart = false;
-    if (running && masterBeats > 0.0)
-    {
-        const double index = std::floor (ppqStart / masterBeats);
-        masterRestart = index != lastMasterIndex && ! justStarted;
-        lastMasterIndex = index;
-    }
-
-    // At the master length everything starts over: free LFOs and rate-modulated lanes too.
-    if (masterRestart || justStarted)
-    {
-        for (int j = 0; j < kNumLfos; ++j)
-        {
-            lfoFreePhase[j] = 0.0;
-            lfoFreeCycle[j] = 0;
-        }
-        for (auto& w : rateWarp)
-            w = 0.0;
-    }
 
     // Scene changes wait for the next bar or master-length boundary (see timerCallback).
     if (running)
@@ -517,6 +494,28 @@ void ModLanesProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
         const double chunkSeconds = chunkSamples / currentSampleRate;
         const double chunkPpq = chunkSamples * ppqPerSample;
 
+        // When the transport starts and at the master length everything starts over: free
+        // LFOs, free-rate and rate-modulated lanes too. Checked per slice, so the restart
+        // lands on the boundary rather than on the next audio buffer.
+        bool restart = justStarted && s == 0;
+        if (running && masterBeats > 0.0)
+        {
+            const double index = std::floor (ppq / masterBeats);
+            restart = restart || index != lastMasterIndex;
+            lastMasterIndex = index;
+        }
+
+        if (restart)
+        {
+            for (int j = 0; j < kNumLfos; ++j)
+            {
+                lfoFreePhase[j] = 0.0;
+                lfoFreeCycle[j] = 0;
+            }
+            for (int i = 0; i < kNumLanes; ++i)
+                rateWarp[i] = freePos[i] = 0.0;
+        }
+
         float lfoValue[kNumLfos] {};
 
         for (int j = 0; j < kNumLfos; ++j)
@@ -528,7 +527,7 @@ void ModLanesProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
             if (lp.sync->load() >= 0.5f)
             {
                 const double lfoPpq = masterBeats > 0.0 ? positiveMod (ppq, masterBeats) : ppq;
-                const double cycles = lfoPpq / params::kLfoDivBeats[(int) lp.div->load()];
+                const double cycles = lfoPpq / params::lfoDivBeats ((int) lp.div->load(), barLength.load());
                 phase = frac (cycles);
                 cycle = (std::uint32_t) (std::int64_t) std::floor (cycles);
             }
@@ -680,9 +679,6 @@ void ModLanesProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
                 else
                 {
                     // Free rate: runs at its own speed, restarting with the transport.
-                    if ((justStarted || masterRestart) && s == 0)
-                        freePos[i] = 0.0;
-
                     pos = positiveMod (freePos[i] + phaseSteps, (double) steps);
                     freePos[i] = positiveMod (freePos[i] + stepsPerChunk * rateMultiplier, (double) steps);
                 }
@@ -1095,6 +1091,11 @@ void ModLanesProcessor::setStateInformation (const void* data, int sizeInBytes)
 
     if (version < 3)
         migrateRateOrder (tree);
+
+    // Saved while a scene change was still waiting: the parameter already names the next
+    // scene. Point it back at the scene that is loaded, or its pad would not respond.
+    if (auto sceneParam = tree.getChildWithProperty ("id", params::scene); sceneParam.isValid())
+        sceneParam.setProperty ("value", (float) (current + 1), nullptr);
 
     tree.removeProperty (versionId, nullptr);
     apvts.replaceState (tree);

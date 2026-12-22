@@ -92,7 +92,7 @@ public:
         refreshUserModules();
     }
 
-    // Re-reads Documents/ModLanes/Modules (after saving or deleting a module).
+    // Re-reads Documents/Orrery/Modules (after saving or deleting a module).
     void refreshUserModules()
     {
         content.removeAllChildren();

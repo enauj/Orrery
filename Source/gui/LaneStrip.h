@@ -88,7 +88,7 @@ public:
         velocity.slider.setTooltip ("How much note velocity (or hit strength) scales the shape");
         phase.slider.setTooltip ("Shifts where the orbit's loop starts (0-100% of its length)");
         fit.slider.setTooltip ("Squeeze all steps into exactly this many bars, whatever the step count. "
-                               "Orbits with different step counts but the same Fit play polyrhythms (e.g. 5 against 4).");
+                               "Orbits with different step counts but the same Fit play polyrhythms (e.g. 5 against 4). Needs Sync.");
 
         attachments.add (new APVTS::ButtonAttachment (apvts, id ("on"), onButton));
         attachments.add (new APVTS::ButtonAttachment (apvts, id ("bipolar"), bipolarButton));
@@ -129,7 +129,7 @@ public:
         rateSynced.slider.textFromValueFunction = [this, loopHz] (double v)
         {
             const int index = juce::jlimit (0, params::rateNames.size() - 1, juce::roundToInt (v));
-            const double stepsPerSecond = proc.hostBpm.load() / 60.0 / params::kRateBeats[index];
+            const double stepsPerSecond = proc.hostBpm.load() / 60.0 / params::rateBeats (index, proc.barLength.load());
             return params::rateNames[index] + "  (" + loopHz (stepsPerSecond) + ")";
         };
         rateSynced.slider.setTooltip ("Length of one step");
@@ -158,23 +158,21 @@ public:
         if ((int) modeParam->load() != shownMode || (syncParam->load() >= 0.5f) != shownSync)
             updateModeControls();
 
-        if (const bool fitOn = fitParam->load() >= 0.5f; fitOn != shownFit)
+        // A switched-off lane fades its controls (the grid shows ORBIT OFF). Fit replaces the
+        // synced Rate; with Sync off only the free Rate counts, so Fit fades instead.
+        const bool on = onButton.getToggleState(), fitOn = fitParam->load() >= 0.5f;
+        if (const int look = (on ? 1 : 0) | (fitOn ? 2 : 0) | (shownSync ? 4 : 0); look != shownLook)
         {
-            shownFit = fitOn;
-            for (auto* k : { &rateSynced, &rateFree })
-            {
-                k->slider.setAlpha (fitOn ? 0.35f : 1.0f);
-                k->label.setText (fitOn ? "(Fit)" : "Rate", juce::dontSendNotification);
-            }
-        }
-
-        // A switched-off lane fades its controls (the grid shows LANE OFF).
-        if (const bool on = onButton.getToggleState(); on != shownOn)
-        {
-            shownOn = on;
+            shownLook = look;
+            const float alpha = on ? 1.0f : 0.45f;
             for (auto* c : getChildren())
                 if (c != &onButton && c != &title && c != &overlay)
-                    c->setAlpha (on ? 1.0f : 0.45f);
+                    c->setAlpha (alpha);
+
+            rateSynced.slider.setAlpha (alpha * (fitOn ? 0.35f : 1.0f));
+            rateSynced.label.setText (fitOn ? "(Fit)" : "Rate", juce::dontSendNotification);
+            fit.slider.setAlpha (alpha * (shownSync ? 1.0f : 0.35f));
+            fit.label.setAlpha (alpha * (shownSync ? 1.0f : 0.35f));
             grid.repaint();
         }
 
@@ -232,11 +230,12 @@ public:
         show (rateSynced, ModTarget::LaneRate, [&] (double index, float m)
         {
             // Fractional index of the faster/slower step length, interpolated in octaves.
-            const double beats = params::kRateBeats[juce::jlimit (0, 9, (int) index)] / multiplier (m);
-            if (beats >= params::kRateBeats[0]) return 0.0;
+            const auto length = [bar = proc.barLength.load()] (int i) { return params::rateBeats (i, bar); };
+            const double beats = length ((int) index) / multiplier (m);
+            if (beats >= length (0)) return 0.0;
             for (int i = 0; i < 9; ++i)
-                if (beats >= params::kRateBeats[i + 1])
-                    return i + std::log2 (params::kRateBeats[i] / beats) / std::log2 (params::kRateBeats[i] / params::kRateBeats[i + 1]);
+                if (beats >= length (i + 1))
+                    return i + std::log2 (length (i) / beats) / std::log2 (length (i) / length (i + 1));
             return 9.0;
         });
     }
@@ -530,13 +529,12 @@ private:
     juce::Slider steps, channel, cc;
     Knob rateSynced, rateFree, depth, offset, smooth, blend, phase, fit, threshold, velocity, attack, release;
     std::atomic<float>* fitParam = nullptr;
-    bool shownFit = false;
     Meter meter;
     MidiDragHandle dragHandle;
     juce::Rectangle<int> emptyKnobArea;
     bool liveView = true;
     bool gridWasActive = false;
-    bool shownOn = true;
+    int shownLook = -1; // on / Fit / Sync state the controls were last faded for
     MapOverlay overlay;
     LiveModulation liveMod { proc };
 
