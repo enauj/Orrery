@@ -83,12 +83,11 @@ if(MODLANES_BENCH)
         juce::juce_recommended_config_flags)
 endif()
 
-# Copy the .clap into the per-user CLAP folder that Bitwig scans (no admin rights needed).
-option(MODLANES_INSTALL_CLAP "Copy the .clap to the per-user CLAP folder after building" ON)
+# Copy the .clap into C:/Program Files/Common Files/CLAP, which DAWs scan (Windows asks for admin rights).
+option(MODLANES_INSTALL_CLAP "Copy the .clap to the system CLAP folder after building" ON)
 if(WIN32 AND MODLANES_INSTALL_CLAP)
-    file(TO_CMAKE_PATH "$ENV{LOCALAPPDATA}/Programs/Common/CLAP" MODLANES_CLAP_DIR)
     add_custom_command(TARGET ModLanes_CLAP POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${MODLANES_CLAP_DIR}"
-        COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:ModLanes_CLAP>" "${MODLANES_CLAP_DIR}/"
+        COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+            -File "${CMAKE_CURRENT_SOURCE_DIR}/scripts/install-clap.ps1" -Source "$<TARGET_FILE:ModLanes_CLAP>"
         VERBATIM)
 endif()

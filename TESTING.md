@@ -5,7 +5,7 @@ through the interface. Tick items off as you go, and note anything odd next to t
 
 Before you start: the plugin is now called **Orrery** (same plugin ID, so existing projects still find it).
 Also: restart Bitwig (or rescan plug-ins) so it loads the latest `Orrery.clap` from
-`%LOCALAPPDATA%\Programs\Common\CLAP`. Existing ModLanes devices in old projects may need to be re-added,
+`C:\Program Files\Common Files\CLAP`. Existing ModLanes devices in old projects may need to be re-added,
 because the plugin changed from a note effect to an audio effect.
 
 ## 1. Bitwig basics (most important)
